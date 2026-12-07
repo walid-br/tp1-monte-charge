@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Treuil Industriel 3D · Dimensionnement Moteur Leroy-Somer &amp; Registre de Lois</title>
+<style>
+:root{
+  --bg:#0b0f16;
+  --panel:#121822;
+  --card:#171f2c;
+  --line:#253144;
+  --tx:#e2e8f0;
+  --mut:#8b9bb4;
+  --acc:#f5a623;
+  --ok:#3be08a;
+  --warn:#ffb020;
+  --err:#ff5252;
+  --cyan:#38bdf8;
+  box-sizing:border-box;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#app{display:flex;height:100%;width:100%}
+#side{width:430px;max-width:50%;height:100%;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+#view{flex:1;position:relative;min-width:0;height:100%}
+#view canvas{display:block;width:100%;height:100%}
+
+/* En-tête et titres */
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:8px}
+h1{font-size:15px;margin:0;letter-spacing:.3px;color:#fff}
+.sub{color:var(--mut);font-size:11px;margin-top:2px}
+.badge-tp{background:rgba(245,166,35,.15);color:var(--acc);border:1px solid rgba(245,166,35,.4);padding:2px 7px;border-radius:4px;font:600 10px ui-monospace,monospace;white-space:nowrap}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:1.1px;color:var(--acc);margin:6px 0 4px;border-bottom:1px solid var(--line);padding-bottom:4px;display:flex;justify-content:space-between;align-items:center}
+h2 span.sec-tag{font-size:10px;color:var(--mut);text-transform:none;letter-spacing:0}
+
+/* Cartes et conteneurs */
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.live-box{background:#0e141d;border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:6px;padding:8px 10px}
+.phase-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.phase-pill{display:inline-block;padding:2px 8px;border-radius:99px;font:700 11px ui-monospace,monospace;background:rgba(59,224,138,.15);color:var(--ok)}
+.live-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px}
+.live-cell{background:#141c28;border:1px solid #1f2b3d;border-radius:4px;padding:4px 6px}
+.live-cell small{display:block;font-size:10px;color:var(--mut)}
+.live-cell b{font:600 12px ui-monospace,monospace;color:var(--tx)}
+
+/* Boutons */
+.btns{display:flex;flex-wrap:wrap;gap:5px}
+button{flex:1;background:#1c2533;color:var(--tx);border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:600 11.5px system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--acc);background:#232f42}
+button.active{border-color:var(--ok);color:var(--ok);background:rgba(59,224,138,.1)}
+button.warn-btn{background:#2b1f14;border-color:#8a5a19;color:#ffc164}
+button.warn-btn:hover{border-color:var(--acc)}
+
+/* Entrées (Sliders + Numbers) */
+.inputs-grid{display:grid;grid-template-columns:1fr;gap:5px}
+.row{display:grid;grid-template-columns:1fr 74px;gap:2px 8px;align-items:center;background:#141b26;padding:4px 7px;border-radius:5px;border:1px solid #1c2636}
+.row label{grid-column:1/3;color:var(--tx);font-size:11.5px;display:flex;justify-content:space-between}
+.row label i{font-style:normal;color:var(--mut);font-family:ui-monospace,monospace;font-size:11px}
+.row input[type=range]{width:100%;accent-color:var(--acc);margin:0;height:16px;cursor:pointer}
+.row input[type=number],select,input[type=text]{width:100%;background:#0b0f16;border:1px solid var(--line);color:var(--tx);border-radius:4px;padding:3px 6px;font:11.5px ui-monospace,monospace}
+.row input[type=number]:focus,select:focus,input[type=text]:focus{outline:none;border-color:var(--acc)}
+
+/* Lignes de résultats (Lois) */
+.o{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed #1f2a3c}
+.o:last-child{border-bottom:none}
+.o .l-info{display:flex;flex-direction:column;min-width:0}
+.o .l-name{color:var(--tx);font-size:11.5px}
+.o .l-expr{color:var(--mut);font:10px ui-monospace,monospace;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o b{font:600 12px ui-monospace,monospace;color:var(--acc);white-space:nowrap;text-align:right}
+.o b em{font-style:normal;color:var(--mut);font-weight:400;font-size:11px}
+.del-law{background:none;border:none;color:var(--err);padding:0 4px;cursor:pointer;font-size:12px;flex:none}
+
+/* Tableau Catalogue Leroy-Somer */
+.cat-table{width:100%;border-collapse:collapse;font:11px ui-monospace,monospace;margin-top:4px}
+.cat-table th,.cat-table td{border:1px solid var(--line);padding:4px 5px;text-align:center}
+.cat-table th{background:#111722;color:var(--mut);font-weight:600}
+.cat-table tr.sel-row{background:rgba(59,224,138,.1);color:#fff}
+.cat-table tr.sel-row td{border-color:rgba(59,224,138,.4)}
+
+/* Badges de validation */
+.chk{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:4px;font:600 11px ui-monospace,monospace}
+.chk.ok{background:rgba(59,224,138,.14);color:var(--ok);border:1px solid rgba(59,224,138,.35)}
+.chk.no{background:rgba(255,82,82,.14);color:var(--err);border:1px solid rgba(255,82,82,.35)}
+
+/* Décision finale */
+.decision-card{border-radius:6px;padding:9px 11px;margin-top:6px;border:1px solid var(--line);background:#101722}
+.decision-card.valid{border-color:var(--ok);background:rgba(59,224,138,.08)}
+.decision-card.invalid{border-color:var(--err);background:rgba(255,82,82,.08)}
+
+/* Barres d'outils 3D */
+.tb{position:absolute;left:10px;top:10px;z-index:2;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 20px)}
+.tb button{flex:none;padding:5px 9px;background:rgba(18,24,34,.9);font-size:11.5px;backdrop-filter: none}
+.tb button.on{border-color:var(--acc);color:var(--acc)}
+#hint{position:absolute;right:12px;bottom:8px;color:var(--mut);font-size:11px;pointer-events:none;background:rgba(11,15,22,.75);padding:3px 8px;border-radius:4px}
+#toast{position:fixed;right:16px;top:16px;z-index:20;background:#1d283a;color:#fff;border-left:4px solid var(--acc);padding:8px 12px;border-radius:5px;font-size:12px;display:none;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+
+@media(max-width:860px){
+  #app{flex-direction:column-reverse}
+  #side{width:100%;max-width:none;height:52%;border-right:0;border-top:1px solid var(--line)}
+  #view{height:48%}
+}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div id="app">
+  <!-- ==================== PANNEAU LATÉRAL D'INGÉNIERIE ==================== -->
+  <div id="side">
+    <div class="hdr">
+      <div>
+        <h1>Treuil Industriel 3D · Leroy-Somer</h1>
+        <div class="sub">Cycle en 3 phases · Dimensionnement &amp; Lois Dynamiques</div>
+      </div>
+      <span class="badge-tp">TP Électromécanique</span>
+    </div>
+
+    <!-- Commandes du cycle en 3 phases -->
+    <div class="live-box">
+      <div class="phase-head">
+        <span style="font-size:11px;color:var(--mut)">État du Cycle (3 Phases) :</span>
+        <span id="ui_phase" class="phase-pill">1. Démarrage</span>
+      </div>
+      <div class="live-grid">
+        <div class="live-cell"><small>Temps t</small><b id="ui_t">0.00 s</b></div>
+        <div class="live-cell"><small>Vitesse v(t)</small><b id="ui_v">0.00 m/s</b></div>
+        <div class="live-cell"><small>Hauteur Y(t)</small><b id="ui_y">0.00 m</b></div>
+        <div class="live-cell"><small>Ω1 Moteur</small><b id="ui_w1">0.0 rad/s</b></div>
+        <div class="live-cell"><small>Couple Cm1(t)</small><b id="ui_cm">0.0 N·m</b></div>
+        <div class="live-cell"><small>État Thermique</small><b id="ui_th" style="color:var(--ok)">Normal</b></div>
+      </div>
+      <canvas id="cycleCanvas" width="380" height="58" style="width:100%;height:58px;margin-top:6px;background:#090d13;border:1px solid #1e293b;border-radius:4px;display:block"></canvas>
+      <div class="btns" style="margin-top:6px">
+        <button id="btnPause">⏸ Pause</button>
+        <button id="btnReset">⏮ Reset (0 m)</button>
+        <button id="btnBrake" class="warn-btn">🛑 Tester Freinage (tf)</button>
+      </div>
+      <div class="btns" style="margin-top:4px">
+        <button id="scApp1" title="Paramètres de l'Application 01 (M=40 kg, v=1 m/s, Dp=50 cm, ηp=0.88, ηR=0.80, k=30)">📐 App 01 (Poulie)</button>
+        <button id="scNominal" title="Valeurs par défaut de l'Application 02 (M=100 kg, v=1.7 m/s, D=10 m, d=25 cm, K=11)">📌 App 02 Nominal (LS100L)</button>
+        <button id="scHeavy" title="Charge plus lourde (M=130 kg, 50 cyc/h) nécessitant le passage au moteur LS112M">⚡ Charge Lourde (LS112M)</button>
+      </div>
+    </div>
+
+    <!-- Éditeur de Lois en Direct (Pour ajouter une loi sans toucher au code) -->
+    <h2>
+      <span>➕ Ajouter / Tester une Loi en Direct</span>
+      <span class="sec-tag">Code &amp; Interface</span>
+    </h2>
+    <div class="card">
+      <div style="font-size:11px;color:var(--mut);margin-bottom:4px">
+        Cliquez sur une variable pour l'insérer dans la formule :
+      </div>
+      <div id="varChips" style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:7px"></div>
+      <div style="display:grid;grid-template-columns:90px 1fr 68px;gap:4px;margin-bottom:5px">
+        <input type="text" id="lawSym" placeholder="Symbole (ex: P_ch)">
+        <input type="text" id="lawName" placeholder="Nom (ex: Puissance mécanique charge)">
+        <input type="text" id="lawUnit" placeholder="Unité (W)">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 115px;gap:4px;margin-bottom:5px">
+        <input type="text" id="lawExpr" placeholder="Formule (ex: M * g * v)">
+        <select id="lawSec">
+          <option value="custom">Sec. Nouvelle Loi</option>
+          <option value="1">Sec. 1 (Arbre)</option>
+          <option value="2">Sec. 2 (Choix)</option>
+          <option value="3">Sec. 3 (Dynamique)</option>
+          <option value="4">Sec. 4 (Thermique)</option>
+        </select>
+      </div>
+      <div id="codePreviewBox" style="background:#080b10;border:1px solid #1e293b;border-radius:4px;padding:4px 7px;margin-bottom:6px;font:10.5px ui-monospace,monospace;color:#38bdf8;white-space:nowrap;overflow-x:auto">
+        AJOUTER_LOI('P_ch', 'Puissance mécanique charge', 'W', 'M * g * v');
+      </div>
+      <div class="btns">
+        <button id="btnAddLaw">➕ Ajouter et Calculer</button>
+        <button id="btnCopyCode" title="Copier la ligne de code à coller dans le fichier">📋 Copier la ligne de code</button>
+      </div>
+      <div id="customLawsContainer" style="margin-top:6px"></div>
+    </div>
+
+    <!-- Paramètres modifiables en temps réel -->
+    <h2>
+      <span>🎛️ Paramètres d'Entrée (Temps Réel)</span>
+      <span class="sec-tag">Cahier des charges</span>
+    </h2>
+    <div id="inputsContainer" class="inputs-grid"></div>
+
+    <!-- Base de données Catalogue Leroy-Somer -->
+    <h2>
+      <span>📘 Catalogue Moteurs Leroy-Somer</span>
+      <span class="sec-tag">Comparaison directe</span>
+    </h2>
+    <div class="card">
+      <table class="cat-table">
+        <thead>
+          <tr>
+            <th>Réf.</th>
+            <th>Pn (kW)</th>
+            <th>Nn (tr/min)</th>
+            <th>Cn (N·m)</th>
+            <th>Id/In</th>
+            <th>Kt=Cd/Cn</th>
+            <th>Jm (kg·m²)</th>
+            <th>Statut</th>
+          </tr>
+        </thead>
+        <tbody id="catBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Section 0 : Application 01 -->
+    <h2>
+      <span>0. Application 01 (Poulie · Démarrage Négligeable)</span>
+      <span class="sec-tag">M=40kg · v=1m/s · k=30</span>
+    </h2>
+    <div id="sec0Out" class="card"></div>
+
+    <!-- Section 1 -->
+    <h2>
+      <span>1. Grandeurs Ramenées sur l'Arbre Moteur (App. 02)</span>
+      <span class="sec-tag">Cinématique &amp; Inerties</span>
+    </h2>
+    <div id="sec1Out" class="card"></div>
+
+    <!-- Section 2 -->
+    <h2>
+      <span>2. Premier Choix du Moteur</span>
+      <span class="sec-tag">Pn, Cn &amp; Proximité N ≤ 10%</span>
+    </h2>
+    <div id="sec2Out" class="card"></div>
+
+    <!-- Section 3 -->
+    <h2>
+      <span>3. Vérification Dynamique (3 Phases)</span>
+      <span class="sec-tag">Démarrage · Constant · Freinage</span>
+    </h2>
+    <div id="sec3Out" class="card"></div>
+
+    <!-- Section 4 -->
+    <h2>
+      <span>4. Vérification Thermique &amp; Décision</span>
+      <span class="sec-tag">Échauffement Pa &lt; Pn</span>
+    </h2>
+    <div id="sec4Out" class="card"></div>
+  </div>
+
+  <!-- ==================== VUE 3D INTERACTIVE ==================== -->
+  <div id="view">
+    <div class="tb">
+      <button id="v_ov">Vue Globale</button>
+      <button id="v_mo">Moteur LS</button>
+      <button id="v_gb">Réducteur 1/K</button>
+      <button id="v_dr">Tambour &amp; Câble</button>
+      <button id="v_ld">Charge (M)</button>
+      <button id="v_ru">Échelle 0–12m</button>
+      <button id="v_fol">Suivre Charge</button>
+      <button id="v_pan">Mode Pan</button>
+      <button id="v_vec" class="on">Vecteurs 3D</button>
+      <button id="v_cap" title="Télécharger une capture PNG haute qualité de la vue 3D actuelle">📸 Capture 3D</button>
+    </div>
+    <div id="hint">Clic gauche: orbite · Molette: zoom · Clic droit: pan · Double-clic: cibler un élément</div>
+  </div>
+</div>
+
+<!-- Chargement de Three.js et OrbitControls via CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+function main() {
+  "use strict";
+
+  /* ==========================================================================================
+     ██████████████████████████████████████████████████████████████████████████████████████████
+     ★ 0. سجل القوانين الهندسية المرتب (REGISTRE ORDONNÉ DES LOIS DU SYSTÈME) ★
+     ------------------------------------------------------------------------------------------
+     ملاحظة للأستاذ والطالب (NOTE POUR L'ENSEIGNANT ET L'ÉTUDIANT) :
+     جميع القوانين الرياضية مرتبة هنا تحت بعضها البعض (كل قانون في سطر واحد مستقل).
+     يمكن لأي قانون في السطر (i) أن يستخدم المعطيات الأساسية:
+       (M, v, D, d, mt, et, K, er, td, tf, n, g, PI, Pn, Nn, Cn, IdIn, Kt, Jm)
+     أو يستخدم نتيجة أي قانون تم حسابه في الأسطر السابقة له مباشرة!
+     ========================================================================================== */
+  const LOIS_DU_SYSTEME = [
+    // ── 1. المقادير المرجعة إلى عمود المحرك (Grandeurs ramenées sur l'arbre moteur) ──────────
+    { id: 'R',           nom: 'Rayon du tambour R',                         unite: 'm',      sec: 1, expr: '(d / 100) / 2' },
+    { id: 'Wt',          nom: 'Vitesse angulaire tambour Ωt',               unite: 'rad/s',  sec: 1, expr: 'v / R' },
+    { id: 'Nt',          nom: 'Vitesse de rotation tambour Nt',             unite: 'tr/min', sec: 1, expr: '(Wt * 60) / (2 * PI)' },
+    { id: 'W1',          nom: 'Vitesse angulaire max moteur Ω1',            unite: 'rad/s',  sec: 1, expr: 'K * Wt' },
+    { id: 'N1',          nom: 'Vitesse moteur calculée N_mot_calcu (N1)',   unite: 'tr/min', sec: 1, expr: '(W1 * 60) / (2 * PI)' },
+    { id: 'F_poids',     nom: 'Force de pesanteur de la charge F = M·g',    unite: 'N',      sec: 1, expr: 'M * g' },
+    { id: 'Cr1',         nom: 'Couple résistant ramené sur l’arbre Cr1',    unite: 'N·m',    sec: 1, expr: '(M * g * R) / (et * er * K)' },
+    { id: 'J1',          nom: 'Inertie de la charge ramenée J1',            unite: 'kg·m²',  sec: 1, expr: '(M * R * R) / (et * er * K * K)' },
+    { id: 'Jt',          nom: 'Moment d’inertie propre du tambour Jt',      unite: 'kg·m²',  sec: 1, expr: '0.5 * mt * R * R' },
+    { id: 'JT1',         nom: 'Inertie du tambour ramenée au moteur JT1',   unite: 'kg·m²',  sec: 1, expr: 'Jt / (er * K * K)' },
+    { id: 'J1T',         nom: 'Inertie totale sur l’arbre moteur J1T',      unite: 'kg·m²',  sec: 1, expr: 'Jm + JT1 + J1' },
+    { id: 'Pu',          nom: 'Puissance utile sur l’arbre moteur Pu',      unite: 'W',      sec: 1, expr: 'Cr1 * W1' },
+    { id: 'Pu_kW',       nom: 'Puissance utile sur l’arbre Pu (en kW)',     unite: 'kW',     sec: 1, expr: 'Pu / 1000' },
+
+    // ── 2. الاختيار الأولي للمحرك وتقارب السرعة (Premier choix & Proximité N ≤ 10%) ─────────
+    { id: 'ecart_N_pct', nom: 'Écart relatif de vitesse |Nn - N1| / N1',    unite: '%',      sec: 2, expr: '(abs(Nn - N1) / N1) * 100' },
+    { id: 'marge_P',     nom: 'Marge de puissance nominale (Pn - Pu)',      unite: 'W',      Spacer: 0, sec: 2, expr: 'Pn - Pu' },
+    { id: 'marge_C',     nom: 'Marge de couple nominal (Cn - Cr1)',         unite: 'N·m',    sec: 2, expr: 'Cn - Cr1' },
+
+    // ── 3. التحقق الديناميكي في المراحل الثلاث (Vérification dynamique en 3 phases) ──────────
+    { id: 'd_dem',       nom: 'Distance parcourue au démarrage d_dem',      unite: 'm',      sec: 3, expr: '0.5 * v * td' },
+    { id: 'dW1_dem',     nom: 'Accélération angulaire démarrage dΩ1/dt',    unite: 'rad/s²', sec: 3, expr: 'W1 / td' },
+    { id: 'Cm1_dem',     nom: 'Couple moteur requis au démarrage Cm1_dem',  unite: 'N·m',    sec: 3, expr: 'J1T * dW1_dem + Cr1' },
+    { id: 'Ce_dem',      nom: 'Couple moyen disponible moteur Ce_dem',      unite: 'N·m',    sec: 3, expr: '(Cn * (Kt + 2)) / 3' },
+    { id: 'Ca',          nom: 'Couple d’accélération disponible Ca',        unite: 'N·m',    sec: 3, expr: 'Ce_dem - Cr1' },
+    { id: 'td_reel',     nom: 'Temps de démarrage réel du moteur td_réel',  unite: 's',      sec: 3, expr: '(PI / 30) * (Nn * J1T) / max(Ca, 0.0001)' },
+    { id: 'd_frein',     nom: 'Distance parcourue au freinage d_frein',     unite: 'm',      sec: 3, expr: '0.5 * v * tf' },
+    { id: 'dW1_frein',   nom: 'Décélération angulaire freinage dΩ1/dt',     unite: 'rad/s²', sec: 3, expr: '-W1 / tf' },
+    { id: 'Cm1_frein',   nom: 'Couple freinage (formule TP montée)',        unite: 'N·m',    sec: 3, expr: 'J1T * dW1_frein + Cr1' },
+    { id: 'Cm1_frein_cc',nom: 'Couple freinage contre-courant (descente)',  unite: 'N·m',    sec: 3, expr: 'J1T * dW1_frein - Cr1' },
+    { id: 'H_tot',       nom: 'Course verticale totale H_tot',              unite: 'm',      sec: 3, expr: 'd_dem + D + d_frein' },
+
+    // ── 4. التحقق الحراري (Vérification de l'échauffement thermique — Page 5 du TP) ──────────
+    { id: 'T_cycle',     nom: 'Durée totale d’un cycle T_cycle = 3600/n',   unite: 's',      sec: 4, expr: '3600 / n' },
+    { id: 'tu',          nom: 'Temps à vitesse constante tu = D/v',         unite: 's',      sec: 4, expr: 'D / v' },
+    { id: 't_marche',    nom: 'Temps actif par cycle (td + tu + tf)',       unite: 's',      sec: 4, expr: 'td + tu + tf' },
+    { id: 'T_A',         nom: 'Temps d’arrêt par cycle TA',                 unite: 's',      sec: 4, expr: 'max(0, T_cycle - t_marche)' },
+    { id: 'F_dm',        nom: 'Facteur de marche Fdm = (td+tu+tf)/T_cycle', unite: '',       sec: 4, expr: 'min(1, t_marche / T_cycle)' },
+    { id: 'F_dm_pct',    nom: 'Facteur de marche en pourcentage',           unite: '%',      sec: 4, expr: 'F_dm * 100' },
+    { id: 'n_eq',        nom: 'Démarrages équiv./h (nd + 3·nf, cage)',      unite: 'dém/h',  sec: 4, expr: 'n + 3 * n' },
+    { id: 'Pa',          nom: 'Puissance équiv. thermique Peq (avec td_mot)',unite: 'W',     sec: 4, expr: 'sqrt((n_eq * td_reel * pow(IdIn * Pn, 2) + max(0, 3600 - n_eq * td_reel) * pow(Pu, 2) * F_dm) / 3600)' }
+  ];
+
+  // ★ دالة مختصرة لإضافة أي قانون جديد في سطر واحد فقط (Pour ajouter une loi en 1 seule ligne) ★
+  function AJOUTER_LOI(id, nom, unite, expr, sec = 'custom') {
+    LOIS_DU_SYSTEME.push({ id, nom, unite, sec, expr, isUserAdded: true });
+  }
+
+  // ── أمثلة لقوانين إضافية (اكتب أي قانون جديد يطلبه الأستاذ في سطر جديد هنا تحت بعضها) ──
+  AJOUTER_LOI('eta_global', 'Rendement mécanique global η_tot = ηt·ηR', '',    'et * er');
+  AJOUTER_LOI('Ec_charge',  'Énergie cinétique max de la charge Ec',    'J',   '0.5 * M * v * v');
+  AJOUTER_LOI('Ct_tambour', 'Couple utile sur le tambour Ct = F·R',     'N·m', 'F_poids * R');
+  // AJOUTER_LOI('Nouvelle_Loi', 'Nom de la loi', 'Unité', 'Formule_Mathématique');
+
+  /* ============================================================================
+     1. CATALOGUE DE MOTEURS ASYNCHRONES LEROY-SOMER & ENTRÉES PAR DÉFAUT
+     ============================================================================ */
+  const CATALOGUE_LS = [
+    { id: 'LS100L', nom: 'Leroy-Somer LS100L', Pn: 3000, Nn: 1425, Cn: 20.1, IdIn: 5.2, Kt: 2.2, Jm: 0.0051 },
+    { id: 'LS112M', nom: 'Leroy-Somer LS112M', Pn: 4000, Nn: 1425, Cn: 26.8, IdIn: 5.7, Kt: 2.4, Jm: 0.0062 }
+  ];
+
+  const P = {
+    M: 100,          // Masse de la charge (kg)
+    v: 1.7,          // Vitesse linéaire constante (m/s)
+    D: 10,           // Distance à vitesse constante (m)
+    d: 25,           // Diamètre du tambour (cm)
+    mt: 1.5,         // Masse du tambour (kg)
+    et: 0.85,        // Rendement du tambour ηt
+    K: 11,           // Inverse du rapport de réduction K (1/K)
+    er: 0.80,        // Rendement du réducteur ηR
+    td: 1.0,         // Temps de démarrage (s)
+    tf: 1.0,         // Temps de freinage (s)
+    n: 30,           // Nombre de cycles par heure (cycles/h)
+    ts: 1.0,         // Échelle de vitesse d'animation
+    choixMode: 'auto' // 'auto', 'LS100L', 'LS112M'
+  };
+
+  const PARAMS_CONFIG = [
+    ['M',  'Masse de la charge M',          'kg',       10,  500,  1],
+    ['v',  'Vitesse linéaire max v',        'm/s',      0.2, 4.0,  0.05],
+    ['D',  'Distance phase constante D',    'm',        1,   25,   0.5],
+    ['d',  'Diamètre du tambour d',         'cm',       10,  60,   1],
+    ['mt', 'Masse du tambour mt',           'kg',       0.2, 15,   0.1],
+    ['et', 'Rendement du tambour ηt',       '',         0.5, 1.0,  0.01],
+    ['K',  'Rapport de réduction K (1/K)',  '',         1,   40,   0.5],
+    ['er', 'Rendement du réducteur ηR',     '',         0.5, 1.0,  0.01],
+    ['td', 'Temps de démarrage requis td',  's',        0.2, 5.0,  0.1],
+    ['tf', 'Temps de freinage requis tf',   's',        0.2, 5.0,  0.1],
+    ['n',  'Cadence horaire n',             'cycles/h', 1,   120,  1],
+    ['ts', 'Vitesse de simulation',         '×',        0.1, 2.0,  0.05]
+  ];
+
+  function notify(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => { t.style.display = 'none'; }, 3200);
+  }
+
+  const fmt = n => {
+    if (typeof n !== 'number' || !isFinite(n)) return '–';
+    if (Math.abs(n) >= 1000) return n.toFixed(1);
+    if (Math.abs(n) < 0.001 && n !== 0) return n.toExponential(2);
+    return String(parseFloat(n.toPrecision(4)));
+  };
+
+  /* ============================================================================
+     2. MOTEUR D'ÉVALUATION DES LOIS POUR UN MOTEUR DONNÉ
+     ============================================================================ */
+  function evaluateForMotor(mot) {
+    // Contexte contenant toutes les constantes math, entrées P, et données du moteur
+    const ctx = Object.assign({
+      g: 9.81,
+      PI: Math.PI,
+      abs: Math.abs,
+      sqrt: Math.sqrt,
+      pow: Math.pow,
+      max: Math.max,
+      min: Math.min,
+      sin: Math.sin,
+      cos: Math.cos
+    }, P, {
+      Pn: mot.Pn,
+      Nn: mot.Nn,
+      Cn: mot.Cn,
+      IdIn: mot.IdIn,
+      Kt: mot.Kt,
+      Jm: mot.Jm
+    });
+
+    const evaluatedList = [];
+    for (let i = 0; i < LOIS_DU_SYSTEME.length; i++) {
+      const law = LOIS_DU_SYSTEME[i];
+      let val = NaN;
+      try {
+        const keys = Object.keys(ctx);
+        const vals = keys.map(k => ctx[k]);
+        const fn = new Function(...keys, 'return (' + law.expr + ');');
+        val = fn(...vals);
+      } catch (e) {
+        val = NaN;
+      }
+      ctx[law.id] = val;
+      evaluatedList.push({
+        index: i,
+        id: law.id,
+        nom: law.nom,
+        unite: law.unite,
+        sec: law.sec,
+        expr: law.expr,
+        isUserAdded: !!law.isUserAdded,
+        val: val
+      });
+    }
+
+    // Critères de validation d'ingénierie
+    const ok_Pn     = ctx.Pn >= ctx.Pu;
+    const ok_Cn     = ctx.Cn >= ctx.Cr1;
+    const ok_Speed  = ctx.ecart_N_pct <= 10.0; // Proximité ≤ 10% max
+    const ok_Choix1 = ok_Pn && ok_Cn && ok_Speed;
+
+    const ok_Dem    = (ctx.Ce_dem > ctx.Cm1_dem) && (ctx.Ca > 0) && (ctx.td_reel < P.td);
+    const ok_Const  = ctx.Cn > ctx.Cr1;
+    const ok_Frein  = (Math.abs(ctx.Cm1_frein) <= ctx.Ce_dem) && (Math.abs(ctx.Cm1_frein_cc) <= ctx.Ce_dem);
+    const ok_Therm  = ctx.Pa < ctx.Pn;
+
+    const ok_Global = ok_Choix1 && ok_Dem && ok_Const && ok_Frein && ok_Therm;
+
+    return {
+      motor: mot,
+      ctx: ctx,
+      laws: evaluatedList,
+      checks: { ok_Pn, ok_Cn, ok_Speed, ok_Choix1, ok_Dem, ok_Const, ok_Frein, ok_Therm, ok_Global }
+    };
+  }
+
+  function computeSystem() {
+    const evals = CATALOGUE_LS.map(m => evaluateForMotor(m));
+    let chosen = evals[0];
+
+    if (P.choixMode === 'auto') {
+      // Cherche le premier moteur qui valide tous les tests (ou au moins le premier choix)
+      const fullValid = evals.find(e => e.checks.ok_Global);
+      const firstValid = evals.find(e => e.checks.ok_Choix1);
+      chosen = fullValid || firstValid || evals[evals.length - 1];
+    } else {
+      chosen = evals.find(e => e.motor.id === P.choixMode) || evals[0];
+    }
+
+    return { chosen, allEvals: evals };
+  }
+
+  let SYS = computeSystem();
+
+  /* ============================================================================
+     3. SCÈNE 3D ULTRA-RÉALISTE (PBR STUDIO, MOTEUR LEROY-SOMER, TAMBOUR, ÉCHELLE)
+     ============================================================================ */
+  const T = THREE, view = document.getElementById('view');
+  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.outputEncoding = T.sRGBEncoding;
+  view.appendChild(renderer.domElement);
+
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x0b0f16);
+  scene.fog = new T.Fog(0x0b0f16, 26, 62);
+
+  const cam = new T.PerspectiveCamera(44, 1, 0.1, 120);
+  cam.position.set(8.2, 6.2, 10.6);
+  const ctl = new T.OrbitControls(cam, renderer.domElement);
+  ctl.target.set(0.6, 3.2, 0);
+  ctl.enableDamping = true;
+  ctl.maxPolarAngle = Math.PI * 0.495;
+  ctl.minDistance = 0.7;
+  ctl.maxDistance = 42;
+  ctl.screenSpacePanning = true;
+  ctl.update();
+
+  // Environnement Studio PBR pour reflets métalliques réalistes
+  (function buildStudioEnv() {
+    const e = new T.Scene();
+    e.add(new T.Mesh(new T.BoxGeometry(40, 40, 40), new T.MeshBasicMaterial({ color: 0x262d38, side: T.BackSide })));
+    [[0, 19, 0, 16, .1, 16, 6], [-19, 8, 0, .1, 6, 20, 3], [19, 8, 0, .1, 6, 20, 2.5], [0, 8, -19, 20, 6, .1, 2]].forEach(a => {
+      const m = new T.Mesh(new T.BoxGeometry(a[3], a[4], a[5]), new T.MeshBasicMaterial({ color: new T.Color(1, .97, .9).multiplyScalar(a[6]) }));
+      m.position.set(a[0], a[1], a[2]);
+      e.add(m);
+    });
+    scene.environment = new T.PMREMGenerator(renderer).fromScene(e, 0.02).texture;
+  })();
+
+  scene.add(new T.HemisphereLight(0xbcd0ff, 0x1d222a, 0.38));
+  const sun = new T.DirectionalLight(0xfff1dc, 1.55);
+  sun.position.set(6, 13, 7);
+  sun.target.position.set(0.5, 2.5, 0);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 35 });
+  sun.shadow.bias = -0.0004;
+  scene.add(sun, sun.target);
+
+  // Utilitaires géométriques
+  function ctex(w, h, draw, rx, ry) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.repeat.set(rx || 1, ry || 1);
+    t.anisotropy = 8;
+    t.encoding = T.sRGBEncoding;
+    return t;
+  }
+  const mat = (c, m, r, o) => new T.MeshStandardMaterial(Object.assign({ color: c, metalness: m, roughness: r }, o));
+  function mk(g, m, x, y, z, p) {
+    const o = new T.Mesh(g, m);
+    o.position.set(x || 0, y || 0, z || 0);
+    o.castShadow = o.receiveShadow = true;
+    (p || scene).add(o);
+    return o;
+  }
+  const box = (w, h, d, m, x, y, z, p) => mk(new T.BoxGeometry(w, h, d), m, x, y, z, p);
+  function cyl(r1, r2, h, m, x, y, z, p, seg) {
+    const o = mk(new T.CylinderGeometry(r1, r2, h, seg || 32), m, x, y, z, p);
+    o.rotation.z = Math.PI / 2;
+    return o;
+  }
+  function strut(a, b, r, m, p) {
+    a = new T.Vector3(a[0], a[1], a[2]);
+    b = new T.Vector3(b[0], b[1], b[2]);
+    const d = b.clone().sub(a), L = d.length();
+    const o = mk(new T.CylinderGeometry(r, r, L, 8), m, 0, 0, 0, p);
+    o.position.copy(a).addScaledVector(d, 0.5);
+    o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
+    return o;
+  }
+  function ibeam(len, h, w, m, x, y, z, rot) {
+    const g = new T.Group(), t = 0.025;
+    box(len, t, w, m, 0, (h - t) / 2, 0, g);
+    box(len, t, w, m, 0, -(h - t) / 2, 0, g);
+    box(len, h - 2 * t, 0.02, m, 0, 0, 0, g);
+    g.position.set(x, y, z);
+    if (rot) g.rotation.set(rot[0], rot[1], rot[2]);
+    scene.add(g);
+    return g;
+  }
+  const bg = new T.CylinderGeometry(0.022, 0.022, 0.02, 6);
+  function bolt(x, y, z, p, ax) {
+    const o = mk(bg, steel, x, y, z, p);
+    if (ax === 'x') o.rotation.z = Math.PI / 2;
+    if (ax === 'z') o.rotation.x = Math.PI / 2;
+    return o;
+  }
+  function ring(x, rad, n, p, y0, z0) {
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 6.2832;
+      bolt(x, (y0 || 0) + rad * Math.sin(a), (z0 || 0) + rad * Math.cos(a), p, 'x');
+    }
+  }
+
+  // Matériaux PBR
+  const steel  = mat(0x9aa1a9, 0.94, 0.30);
+  const dark   = mat(0x2d3238, 0.70, 0.50);
+  const cast   = mat(0x4a5056, 0.55, 0.62);
+  const motorMat = mat(0x1b5aa6, 0.48, 0.36); // Matériau thermique dynamique du moteur
+  const finMat   = mat(0x1b5aa6, 0.52, 0.34); // Matériau des ailettes (change avec l'état thermique)
+  const beamM  = mat(0x526173, 0.80, 0.45);
+  const yellow = mat(0xe0a800, 0.30, 0.50);
+  const orange = mat(0xc4561a, 0.35, 0.52);
+  const brass  = mat(0xb08d3c, 0.90, 0.35);
+  const cableM = mat(0xaab0b6, 0.90, 0.30);
+
+  // Sol industriel en béton + marquage de sécurité
+  const conc = ctex(256, 256, (c, w, h) => {
+    c.fillStyle = '#505459'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4500; i++) {
+      const v = 58 + Math.random() * 48 | 0;
+      c.fillStyle = `rgba(${v},${v},${v + 4},.35)`;
+      c.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    }
+    c.strokeStyle = '#26292d'; c.lineWidth = 4; c.strokeRect(0, 0, w, h);
+  }, 55, 55);
+  const floor = new T.Mesh(new T.PlaneGeometry(60, 60), mat(0xffffff, 0.05, 0.92, { map: conc, bumpMap: conc, bumpScale: 1.4 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  [[-.4, -1.4, 2.8, .08], [-.4, 1.4, 2.8, .08], [-1.8, 0, .08, 2.9], [1, 0, .08, 2.9]].forEach(a => box(a[2], .006, a[3], yellow, a[0], .003, a[1]));
+
+  // Charpente métallique (Poutres IPE)
+  const PL = 5.4, YA = PL + 0.9; // Hauteur de l'axe machine YA = 6.3 m dans la scène 3D
+  const S_3D = 4.0;              // Course visuelle 3D maximale de la caisse
+  [-1.5, 3].forEach(x => [-1.1, 1.1].forEach(z => {
+    ibeam(PL, 0.22, 0.22, beamM, x, PL / 2, z, [0, 0, Math.PI / 2]);
+    box(0.55, 0.03, 0.55, dark, x, 0.015, z);
+    for (let i = 0; i < 4; i++) bolt(x + (i % 2 ? .2 : -.2), .04, z + (i < 2 ? .2 : -.2), scene);
+  }));
+  [-1.1, 1.1].forEach(z => {
+    ibeam(4.7, 0.2, 0.15, beamM, 0.75, PL - 0.1, z);
+    strut([-1.5, 0.4, z], [3, PL - 0.4, z], 0.025, beamM, scene);
+    strut([3, 0.4, z], [-1.5, PL - 0.4, z], 0.025, beamM, scene);
+  });
+  [-1, 0.75, 1.7, 2.7].forEach(x => ibeam(2.0, 0.18, 0.12, beamM, x, PL - 0.09, 0, [0, Math.PI / 2, 0]));
+  [-1.5, 3].forEach(x => ibeam(2.2, 0.18, 0.12, beamM, x, PL - 0.8, 0, [0, Math.PI / 2, 0]));
+
+  // ==================== 1. MOTEUR ASYNCHRONE LEROY-SOMER ====================
+  const motor = new T.Group();
+  motor.position.set(0, YA, 0);
+  scene.add(motor);
+  box(0.9, 0.5, 0.5, dark, 1.7, -0.65, 0);
+  box(0.85, 0.08, 0.62, motorMat, 1.7, -0.36, 0);
+  [[-.38, -.25], [-.38, .25], [.38, -.25], [.38, .25]].forEach(a => bolt(1.7 + a[0], -.31, a[1] * 1.1, motor));
+  cyl(0.3, 0.3, 1.0, motorMat, 1.7, 0, 0, motor, 48);
+  for (let i = 0; i < 16; i++) cyl(0.348, 0.348, 0.022, finMat, 1.27 + i * 0.058, 0, 0, motor, 48);
+  cyl(0.37, 0.37, 0.07, cast, 1.22, 0, 0, motor, 48);
+  cyl(0.35, 0.35, 0.07, cast, 2.19, 0, 0, motor, 48);
+  ring(1.18, 0.33, 8, motor);
+  // Boîte à bornes supérieure + voyant thermique
+  box(0.3, 0.16, 0.26, motorMat, 1.7, 0.42, 0, motor);
+  box(0.32, 0.03, 0.28, dark, 1.7, 0.515, 0, motor);
+  const beaconMat = new T.MeshStandardMaterial({ color: 0x3be08a, emissive: 0x188848, emissiveIntensity: 0.9, roughness: 0.2 });
+  const beacon = mk(new T.CylinderGeometry(0.035, 0.035, 0.07, 16), beaconMat, 1.7, 0.56, 0, motor);
+  const gl = mk(new T.CylinderGeometry(0.04, 0.04, 0.1, 16), brass, 1.7, 0.42, 0.18, motor);
+  gl.rotation.x = Math.PI / 2;
+  mk(new T.TorusGeometry(0.04, 0.012, 8, 16), steel, 1.45, 0.36, 0, motor);
+
+  // Plaque signalétique gravée Leroy-Somer dynamique
+  const npC = document.createElement('canvas'); npC.width = 512; npC.height = 176;
+  const npT = new T.CanvasTexture(npC); npT.encoding = T.sRGBEncoding; npT.anisotropy = 8;
+  box(0.40, 0.14, 0.012, dark, 1.7, 0, 0.348, motor);
+  const nameplate = new T.Mesh(new T.PlaneGeometry(0.38, 0.125), new T.MeshStandardMaterial({ map: npT, bumpMap: npT, bumpScale: 1.1, metalness: 0.72, roughness: 0.38 }));
+  nameplate.position.set(1.7, 0, 0.355);
+  motor.add(nameplate);
+
+  function updateMotorNameplate(mot) {
+    const c = npC.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 512, 176);
+    g.addColorStop(0, '#d2d7dd'); g.addColorStop(0.5, '#9ea6b0'); g.addColorStop(1, '#c4c9d0');
+    c.fillStyle = g; c.fillRect(0, 0, 512, 176);
+    c.strokeStyle = '#2d333b'; c.lineWidth = 5; c.strokeRect(6, 6, 500, 164);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 23px sans-serif'; c.fillStyle = '#142a4c';
+    c.fillText('LEROY-SOMER · ' + mot.id + ' · 3~', 256, 32);
+    c.font = 'bold 20px monospace'; c.fillStyle = '#1e2229';
+    c.fillText(`Pn=${(mot.Pn/1000).toFixed(1)}kW  Nn=${mot.Nn}tr/min  Cn=${mot.Cn}N·m`, 256, 68);
+    c.font = 'bold 40px Georgia,serif'; c.fillStyle = '#22262c';
+    c.fillText('Walid Bourouissa', 256, 126);
+    npT.needsUpdate = true;
+  }
+
+  // Capot de ventilateur + Rotor/Ventilateur/Accouplement rotatifs (mrot & fan tournent, PAS le stator !)
+  cyl(0.34, 0.34, 0.03, dark, 2.26, 0, 0, motor, 48);
+  cyl(0.27, 0.27, 0.03, dark, 2.62, 0, 0, motor, 48);
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * 6.2832, r = 0.31;
+    const b = box(0.38, 0.014, 0.03, dark, 2.44, r * Math.cos(a) * 0.93, r * Math.sin(a) * 0.93, motor);
+    b.rotation.x = -a;
+  }
+  const fan = new T.Group(); fan.position.set(2.42, 0, 0); motor.add(fan);
+  cyl(0.05, 0.05, 0.08, steel, 0, 0, 0, fan, 16);
+  for (let i = 0; i < 10; i++) {
+    const pv = new T.Group(); pv.rotation.x = i / 10 * 6.2832;
+    const b = box(0.03, 0.2, 0.012, steel, 0, 0.15, 0, pv); b.rotation.y = 0.6;
+    fan.add(pv);
+  }
+  const mrot = new T.Group(); mrot.position.set(1.1, 0, 0); motor.add(mrot);
+  cyl(0.05, 0.05, 0.3, steel, 0, 0, 0, mrot, 24);
+  cyl(0.08, 0.08, 0.1, dark, 0, 0, 0, mrot, 32);
+  cyl(0.1, 0.1, 0.02, steel, 0, 0, 0, mrot, 32);
+  ring(0.015, 0.085, 4, mrot);
+  box(0.1, 0.014, 0.02, yellow, 0, 0.082, 0, mrot); // Repère visuel de rotation grande vitesse Ω1
+
+  // ==================== 2. RÉDUCTEUR MÉCANIQUE (1/K) ====================
+  const gb = new T.Group(); gb.position.set(0, YA, 0); scene.add(gb);
+  box(0.5, 0.5, 0.8, dark, 0.7, -0.65, 0);
+  box(0.6, 0.8, 0.8, cast, 0.7, 0, 0, gb);
+  box(0.62, 0.04, 0.82, cast, 0.7, 0.42, 0, gb);
+  for (let i = 0; i < 4; i++) box(0.03, 0.06, 0.8, cast, 0.55 + i * 0.1, 0.46, 0, gb);
+  for (let i = 0; i < 8; i++) { const x = 0.48 + i * 0.06; bolt(x, 0.05, 0.415, gb, 'z'); bolt(x, 0.05, -0.415, gb, 'z'); }
+  cyl(0.26, 0.26, 0.07, cast, 0.365, 0, 0, gb, 40); ring(0.325, 0.22, 8, gb);
+  cyl(0.24, 0.24, 0.07, cast, 1.035, 0, 0, gb, 40); ring(1.075, 0.2, 8, gb);
+  box(0.05, 0.07, 0.05, brass, 0.9, 0.48, 0.2, gb);
+  const sg = mk(new T.CylinderGeometry(0.06, 0.06, 0.03, 20), brass, 0.55, -0.1, 0.415, gb); sg.rotation.x = Math.PI / 2;
+
+  const gbC = document.createElement('canvas'); gbC.width = 288; gbC.height = 104;
+  const gbT = new T.CanvasTexture(gbC); gbT.encoding = T.sRGBEncoding;
+  const gbL = new T.Mesh(new T.PlaneGeometry(0.36, 0.13), new T.MeshStandardMaterial({ map: gbT, roughness: 0.45 }));
+  gbL.position.set(0.75, 0.22, 0.412); gb.add(gbL);
+
+  function updateGbLabel() {
+    const c = gbC.getContext('2d');
+    c.fillStyle = '#e0a800'; c.fillRect(0, 0, 288, 104);
+    c.fillStyle = '#111'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 26px sans-serif'; c.fillText('RÉDUCTEUR 1/' + fmt(P.K), 144, 32);
+    c.font = 'bold 22px monospace'; c.fillText('ηR = ' + fmt(P.er) + ' · K = ' + fmt(P.K), 144, 74);
+    gbT.needsUpdate = true;
+  }
+
+  // Palier support à l'extrémité de l'arbre tambour
+  box(0.3, 0.78, 0.35, dark, -1, PL + 0.39, 0);
+  box(0.3, 0.08, 0.5, cast, -1, YA - 0.16, 0);
+  cyl(0.16, 0.16, 0.22, cast, -1, YA, 0, scene, 32);
+  cyl(0.1, 0.1, 0.26, steel, -1, YA, 0, scene, 24);
+
+  // ==================== 3. TAMBOUR DE TREUIL & CÂBLE ACIER ====================
+  const XD = -0.25, X0 = -0.75, PITCH = 0.030, RC = 0.012;
+  const drum = new T.Group(); drum.position.set(XD, YA, 0); scene.add(drum);
+  const gtex = ctex(64, 32, (c, w, h) => {
+    c.fillStyle = '#8c939b'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#262a2f'; c.fillRect(0, 0, w, h * 0.32);
+    c.fillStyle = '#cfd5db'; c.fillRect(0, h * 0.32, w, h * 0.08);
+  }, 1, 34);
+  const drumMat = mat(0xffffff, 0.9, 0.38, { map: gtex, bumpMap: gtex, bumpScale: 3 });
+  let D_geom = { R: 0.125, r: 0.138, visR: 0.22 };
+
+  function buildDrum(R_real) {
+    for (const c of [...drum.children]) { drum.remove(c); if (c.geometry) c.geometry.dispose(); }
+    // Rayon visuel proportionnel au rayon réel R pour une visibilité optimale en 3D
+    const visR = Math.max(0.14, Math.min(0.42, R_real * 1.45));
+    cyl(visR, visR, 1.1, drumMat, 0, 0, 0, drum, 64);
+    [-1, 1].forEach(s => {
+      cyl(visR + 0.09, visR + 0.09, 0.04, steel, s * 0.57, 0, 0, drum, 64);
+      ring(s * 0.57 + s * 0.03, visR + 0.05, 10, drum);
+    });
+    cyl(0.07, 0.07, 1.4, steel, -0.05, 0, 0, drum, 24);
+    box(1.1, 0.014, 0.045, yellow, 0, visR + 0.005, 0, drum); // Bande témoin de rotation tambour
+    D_geom.R = R_real;
+    D_geom.visR = visR;
+    D_geom.r = visR + RC * 1.05;
+    loadG.position.z = D_geom.r;
+    if (typeof rulerG !== 'undefined') rulerG.position.z = D_geom.r;
+    lastTurns = -1;
+  }
+
+  // ==================== 4. CHARGE SUSPENDUE (MASSE M) ====================
+  const loadG = new T.Group(); scene.add(loadG);
+  const TOPB = 1.48;
+  box(1.0, 0.8, 0.8, orange, 0, 0.4, 0, loadG);
+  [-.375, -.125, .125, .375].forEach(x => [1, -1].forEach(s => box(.05, .7, .02, mat(0x9c4214, .4, .55), x, .4, s * .405, loadG)));
+  [-1, 1].forEach(sx => [-1, 1].forEach(sz => {
+    box(.07, .82, .07, dark, sx * .5, .4, sz * .4, loadG);
+    const e = mk(new T.TorusGeometry(.035, .009, 8, 16), steel, sx * .46, .86, sz * .36, loadG);
+    e.rotation.y = Math.atan2(sx, sz) + Math.PI / 2;
+    strut([sx * .46, .88, sz * .36], [0, 1.3, 0], .008, steel, loadG);
+  }));
+  [0, 0.8].forEach(y => [-1, 1].forEach(s => {
+    box(1, .07, .07, dark, 0, y, s * .4, loadG);
+    box(.07, .07, .8, dark, s * .5, y, 0, loadG);
+  }));
+  const ringA = mk(new T.TorusGeometry(.045, .011, 8, 20), steel, 0, 1.33, 0, loadG); ringA.rotation.y = Math.PI / 2;
+  const hook = mk(new T.TorusGeometry(.06, .016, 10, 28, 4.7), steel, 0, 1.41, 0, loadG); hook.rotation.set(0, Math.PI / 2, 1.9);
+  mk(new T.TorusGeometry(.03, .009, 8, 16), steel, 0, TOPB - .005, 0, loadG);
+
+  const lblC = document.createElement('canvas'); lblC.width = 256; lblC.height = 96;
+  const lblT = new T.CanvasTexture(lblC); lblT.encoding = T.sRGBEncoding;
+  const lbl = new T.Mesh(new T.PlaneGeometry(0.52, 0.19), new T.MeshStandardMaterial({ map: lblT, roughness: 0.45 }));
+  lbl.position.set(0, 0.52, 0.412); loadG.add(lbl);
+
+  function updateLoadLabel(m) {
+    const c = lblC.getContext('2d');
+    c.fillStyle = '#e0a800'; c.fillRect(0, 0, 256, 96);
+    c.fillStyle = '#111'; c.fillRect(0, 0, 256, 8); c.fillRect(0, 88, 256, 8);
+    c.font = 'bold 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(Math.round(m) + ' kg', 128, 50);
+    lblT.needsUpdate = true;
+  }
+
+  // ==================== 5. ÉCHELLE VERTICALE GRADUÉE PARALLÈLE À LA CHARGE ====================
+  const rulerG = new T.Group();
+  // Placée dans le même plan frontal Z que la charge (z = D_geom.r) et juste à gauche de la charge
+  rulerG.position.set(-1.38, 0, D_geom.r);
+  scene.add(rulerG);
+
+  // Mât métallique vertical + socle et pattes de fixation
+  box(0.09, S_3D + 0.65, 0.09, beamM, -0.14, (S_3D + 0.65) / 2, 0, rulerG);
+  box(0.32, 0.04, 0.32, yellow, -0.14, 0.02, 0, rulerG);
+  box(0.45, 0.05, 0.05, beamM, -0.28, S_3D + 0.3, 0, rulerG);
+
+  // Panneau gradué haute résolution large et très lisible face à la caméra
+  const rCan = document.createElement('canvas'); rCan.width = 320; rCan.height = 1400;
+  const rTex = new T.CanvasTexture(rCan); rTex.encoding = T.sRGBEncoding; rTex.anisotropy = 8;
+  const rBoardBack = box(0.58, S_3D + 0.16, 0.025, dark, 0.20, S_3D / 2, 0, rulerG);
+  const rPlane = new T.Mesh(
+    new T.PlaneGeometry(0.56, S_3D + 0.12),
+    new T.MeshBasicMaterial({ map: rTex, side: T.DoubleSide })
+  );
+  rPlane.position.set(0.20, S_3D / 2, 0.016);
+  rulerG.add(rPlane);
+
+  // Curseur mobile synchronisé avec la charge + bras pointeur laser/mécanique vers la caisse
+  const ptrG = new T.Group();
+  rulerG.add(ptrG);
+  // Bague coulissante sur le mât
+  box(0.14, 0.09, 0.14, yellow, -0.14, 0, 0, ptrG);
+  // Flèche indicatrice sur la règle graduée
+  const ptrBarMat = new T.MeshBasicMaterial({ color: 0x3be08a });
+  box(0.64, 0.04, 0.05, ptrBarMat, 0.20, 0, 0.025, ptrG);
+  // Bras d'alignement horizontal reliant la règle directement au bord de la charge M
+  const alignArm = box(0.55, 0.018, 0.018, ptrBarMat, 0.72, 0, 0.025, ptrG);
+
+  // Afficheur numérique 3D flottant attaché au curseur de la règle
+  const ptrCan = document.createElement('canvas'); ptrCan.width = 320; ptrCan.height = 80;
+  const ptrTex = new T.CanvasTexture(ptrCan);
+  const ptrSprite = new T.Sprite(new T.SpriteMaterial({ map: ptrTex, depthTest: false, transparent: true }));
+  ptrSprite.scale.set(1.15, 0.28, 1);
+  ptrSprite.position.set(-0.55, 0.02, 0.12);
+  ptrSprite.renderOrder = 35;
+  ptrG.add(ptrSprite);
+
+  let lastPtrText = '';
+  function updateRulerPointerHUD(Y_m, phaseCol) {
+    const txt = 'Y = ' + Y_m.toFixed(2) + ' m';
+    if (txt === lastPtrText) return;
+    lastPtrText = txt;
+    const c = ptrCan.getContext('2d');
+    c.clearRect(0, 0, 320, 80);
+    c.fillStyle = 'rgba(11, 15, 22, 0.92)';
+    c.fillRect(4, 8, 312, 64);
+    c.strokeStyle = phaseCol || '#3be08a';
+    c.lineWidth = 4;
+    c.strokeRect(4, 8, 312, 64);
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 34px monospace';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(txt + ' ▶', 160, 41);
+    ptrTex.needsUpdate = true;
+  }
+
+  function updateRulerTexture(H_tot, d_dem, D_const) {
+    const c = rCan.getContext('2d'), W = rCan.width, H = rCan.height;
+    const padT = 44, padB = 44, uH = H - padT - padB;
+    const maxM = Math.max(H_tot, 1);
+    const yOf = m => (H - padB) - (m / maxM) * uH;
+
+    c.fillStyle = '#0d131d';
+    c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#334155';
+    c.lineWidth = 4;
+    c.strokeRect(2, 2, W - 4, H - 4);
+
+    // Bandes colorées des 3 phases dynamiques sur toute la hauteur
+    const y0 = yOf(0), yDem = yOf(d_dem), yConst = yOf(d_dem + D_const), yTop = yOf(maxM);
+    c.fillStyle = 'rgba(245, 166, 35, 0.25)'; c.fillRect(6, yDem, W - 12, y0 - yDem);       // Phase 1 : Démarrage
+    c.fillStyle = 'rgba(59, 224, 138, 0.18)'; c.fillRect(6, yConst, W - 12, yDem - yConst); // Phase 2 : Vitesse constante D
+    c.fillStyle = 'rgba(255, 82, 82, 0.25)';  c.fillRect(6, yTop, W - 12, yConst - yTop);   // Phase 3 : Freinage
+
+    // Graduations métriques (tous les 0.5 m et 1 m) sur le bord droit (côté charge)
+    const step = maxM <= 14 ? 1 : 2;
+    for (let m = 0; m <= Math.floor(maxM * 2) / 2; m += 0.5) {
+      const py = yOf(m);
+      const isInt = Math.abs(m - Math.round(m)) < 0.01;
+      c.strokeStyle = isInt ? '#ffffff' : '#94a3b8';
+      c.lineWidth = isInt ? 4 : 2;
+      c.beginPath();
+      c.moveTo(W - (isInt ? 54 : 28), py);
+      c.lineTo(W - 4, py);
+      c.stroke();
+
+      if (isInt && (Math.round(m) % step === 0)) {
+        c.fillStyle = '#ffffff';
+        c.font = 'bold 28px monospace';
+        c.textAlign = 'right';
+        c.fillText(Math.round(m) + ' m', W - 62, py + 9);
+      }
+    }
+
+    // Lignes seuils horizontales des phases (0 m, d_dem, d_dem+D, H_tot)
+    const drawThreshold = (mVal, label, col) => {
+      const py = yOf(mVal);
+      c.strokeStyle = col;
+      c.lineWidth = 3;
+      c.setLineDash([8, 5]);
+      c.beginPath(); c.moveTo(8, py); c.lineTo(W - 8, py); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = '#0b0f16';
+      c.fillRect(10, py - 16, 178, 28);
+      c.strokeStyle = col;
+      c.lineWidth = 2;
+      c.strokeRect(10, py - 16, 178, 28);
+      c.fillStyle = col;
+      c.font = 'bold 19px monospace';
+      c.textAlign = 'left';
+      c.fillText(label + ': ' + mVal.toFixed(2) + 'm', 16, py + 4);
+    };
+
+    drawThreshold(0, 'SOL (Départ)', '#94a3b8');
+    drawThreshold(d_dem, 'Fin Dém.', '#f5a623');
+    drawThreshold(d_dem + D_const, 'Déb. Frein', '#3be08a');
+    drawThreshold(maxM, 'ARRÊT H_tot', '#ff6b6b');
+
+    rTex.needsUpdate = true;
+  }
+
+  // Câble porteur vertical + hélice d'enroulement sur tambour
+  const hang = new T.Mesh(new T.CylinderGeometry(RC, RC, 1, 8), cableM);
+  hang.castShadow = true; scene.add(hang);
+  let hlx = null, lastTurns = -1;
+  function rebuildHelix(turns) {
+    if (hlx) { scene.remove(hlx); hlx.geometry.dispose(); }
+    const n = Math.max(6, Math.ceil(turns * 16)), pts = [];
+    for (let i = 0; i <= n; i++) {
+      const u = turns * i / n, a = 6.2832 * u;
+      pts.push(new T.Vector3(X0 + PITCH * (turns - u), YA + D_geom.r * Math.sin(a), D_geom.r * Math.cos(a)));
+    }
+    hlx = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), n * 2, RC, 6, false), cableM);
+    hlx.castShadow = true; scene.add(hlx);
+    lastTurns = turns;
+  }
+
+  // ==================== 6. VECTEURS 3D DYNAMIQUES & ÉTIQUETTES ====================
+  let showVec = true;
+  function mkArrow(col) {
+    const g = new T.Group(), m = new T.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.95 });
+    const sh = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 1, 8), m);
+    const hd = new T.Mesh(new T.ConeGeometry(0.055, 0.16, 12), m);
+    sh.renderOrder = hd.renderOrder = 20; g.add(sh, hd); scene.add(g);
+    g.put = (x, y, z, dir, len) => {
+      g.visible = showVec && len > 0.04;
+      if (!g.visible) return;
+      g.position.set(x, y, z);
+      g.rotation.z = dir >= 0 ? 0 : Math.PI;
+      const L = Math.max(len, 0.22);
+      sh.scale.y = L - 0.16; sh.position.y = (L - 0.16) / 2; hd.position.y = L - 0.08;
+    };
+    return g;
+  }
+  function mkSprite() {
+    const c = document.createElement('canvas'); c.width = 340; c.height = 64;
+    const t = new T.CanvasTexture(c);
+    const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+    s.scale.set(1.3, 0.25, 1); s.renderOrder = 30; s.userData = { c, t, txt: '' };
+    scene.add(s); return s;
+  }
+  function setTxt(s, txt, col) {
+    if (s.userData.txt === txt) return;
+    s.userData.txt = txt;
+    const c = s.userData.c.getContext('2d');
+    c.clearRect(0, 0, 340, 64);
+    c.fillStyle = 'rgba(11,15,22,0.82)'; c.fillRect(0, 8, 340, 48);
+    c.font = 'bold 25px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = col; c.fillText(txt, 170, 33);
+    s.userData.t.needsUpdate = true;
+  }
+  function mkArc(col) {
+    const g = new T.Group();
+    g.userData = { m: new T.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.95 }), key: '' };
+    scene.add(g); return g;
+  }
+  function setArc(g, cx, rho, w) {
+    const sweep = Math.min(5.5, 0.6 + 1.65 * Math.log10(1 + Math.abs(w))), dir = w < 0 ? 1 : -1;
+    const key = [rho.toFixed(2), sweep.toFixed(2), dir].join();
+    g.visible = showVec && Math.abs(w) > 0.05;
+    g.position.set(cx, YA, 0);
+    if (!g.visible || g.userData.key === key) return;
+    g.userData.key = key;
+    for (const c of [...g.children]) { g.remove(c); c.geometry.dispose(); }
+    const pts = [], n = 36, p0 = 0.4;
+    for (let i = 0; i <= n; i++) {
+      const f = p0 + dir * sweep * i / n;
+      pts.push(new T.Vector3(0, rho * Math.sin(f), rho * Math.cos(f)));
+    }
+    const tube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), n, 0.02, 6), g.userData.m);
+    tube.renderOrder = 20; g.add(tube);
+    const f = p0 + dir * sweep, head = new T.Mesh(new T.ConeGeometry(0.07, 0.2, 12), g.userData.m);
+    head.renderOrder = 20; head.position.set(0, rho * Math.sin(f), rho * Math.cos(f));
+    head.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(0, dir * Math.cos(f), -dir * Math.sin(f)));
+    g.add(head);
+  }
+  const aV = mkArrow(0x3be08a), aW = mkArrow(0xff5252), arcD = mkArc(0x38bdf8), arcM = mkArc(0xf5a623);
+  const sV = mkSprite(), sW = mkSprite(), sD = mkSprite(), sM = mkSprite();
+
+  // ==================== 7. OUTILS DE CAMÉRA ====================
+  let fly = null, follow = false, panMode = false;
+  const V3 = a => new T.Vector3(a[0], a[1], a[2]);
+  const tgl = (id, on) => document.getElementById(id).classList.toggle('on', on);
+  const VIEWS = {
+    v_ov: [[0.6, 3.2, 0], [8.2, 6.2, 10.6]],
+    v_mo: [[1.7, YA, 0],  [4.3, YA + 1.0, 3.2]],
+    v_gb: [[0.7, YA, 0],  [2.2, YA + 0.8, 2.8]],
+    v_dr: [[XD, YA, 0],   [1.6, YA + 0.9, 3.6]],
+    v_ru: [[-0.9, 2.1, D_geom.r], [-0.9, 2.3, D_geom.r + 5.0]]
+  };
+  Object.keys(VIEWS).forEach(id => {
+    document.getElementById(id).onclick = () => {
+      follow = false; tgl('v_fol', false);
+      fly = { t: V3(VIEWS[id][0]), c: V3(VIEWS[id][1]) };
+    };
+  });
+  document.getElementById('v_ld').onclick = () => {
+    follow = false; tgl('v_fol', false);
+    const p = loadG.position;
+    fly = { t: V3([p.x, p.y + 0.5, p.z]), c: V3([p.x + 3.0, p.y + 1.6, p.z + 3.8]) };
+  };
+  document.getElementById('v_fol').onclick = () => { follow = !follow; fly = null; tgl('v_fol', follow); };
+  document.getElementById('v_vec').onclick = () => { showVec = !showVec; tgl('v_vec', showVec); };
+  document.getElementById('v_cap').onclick = () => {
+    renderer.render(scene, cam);
+    const link = document.createElement('a');
+    link.download = 'capture_3d_treuil_' + SYS.chosen.motor.id + '_' + Date.now() + '.png';
+    link.href = renderer.domElement.toDataURL('image/png');
+    link.click();
+    notify('📸 Capture 3D enregistrée en PNG !');
+  };
+  document.getElementById('v_pan').onclick = () => {
+    panMode = !panMode; tgl('v_pan', panMode);
+    ctl.mouseButtons = { LEFT: panMode ? T.MOUSE.PAN : T.MOUSE.ROTATE, MIDDLE: T.MOUSE.DOLLY, RIGHT: panMode ? T.MOUSE.ROTATE : T.MOUSE.PAN };
+  };
+  const ray = new T.Raycaster();
+  renderer.domElement.addEventListener('dblclick', e => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+    const h = ray.intersectObjects(scene.children, true).find(i => i.object.isMesh && i.object.material.depthTest !== false && i.object !== floor);
+    if (h) {
+      follow = false; tgl('v_fol', false);
+      const dl = h.point.clone().sub(ctl.target);
+      fly = { t: h.point.clone(), c: cam.position.clone().add(dl) };
+    }
+  });
+
+  /* ============================================================================
+     4. CONSTRUCTION DE L'INTERFACE ET MISE À JOUR DES 4 SECTIONS + LOIS
+     ============================================================================ */
+  const inputsContainer = document.getElementById('inputsContainer');
+  function buildInputsUI() {
+    inputsContainer.innerHTML = '';
+    const selRow = document.createElement('div');
+    selRow.className = 'row';
+    selRow.innerHTML = `
+      <label>Mode de sélection du moteur Leroy-Somer</label>
+      <select id="selMotorMode" style="grid-column:1/3">
+        <option value="auto">Automatique Intelligent (Catalogue LS100L / LS112M)</option>
+        <option value="LS100L">Forcer Moteur LS100L (3 kW · 1425 tr/min · 20.1 N·m)</option>
+        <option value="LS112M">Forcer Moteur LS112M (4 kW · 1425 tr/min · 26.8 N·m)</option>
+      </select>`;
+    const selEl = selRow.querySelector('select');
+    selEl.value = P.choixMode;
+    selEl.onchange = e => { P.choixMode = e.target.value; refreshUI(); };
+    inputsContainer.appendChild(selRow);
+
+    PARAMS_CONFIG.forEach(([k, label, unit, min, max, step]) => {
+      const d = document.createElement('div');
+      d.className = 'row';
+      d.innerHTML = `
+        <label><span>${label}</span><i>${k} ${unit ? '(' + unit + ')' : ''}</i></label>
+        <input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${P[k]}">
+        <input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${P[k]}">`;
+      const [rng, num] = d.querySelectorAll('input');
+      rng.oninput = () => { P[k] = +rng.value; num.value = rng.value; refreshUI(); };
+      num.oninput = () => {
+        const v = +num.value;
+        if (num.value !== '' && v >= min && v <= max) { P[k] = v; rng.value = v; refreshUI(); }
+      };
+      inputsContainer.appendChild(d);
+    });
+  }
+
+  function renderLawRow(law) {
+    const delBtn = law.isUserAdded ? `<button class="del-law" data-idx="${law.index}" title="Supprimer cette loi">✖</button>` : '';
+    return `
+      <div class="o">
+        <div class="l-info">
+          <span class="l-name"><b>${law.id}</b> — ${law.nom}</span>
+          <span class="l-expr">${law.id} = ${law.expr}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px">
+          <b>${fmt(law.val)} ${law.unite ? `<em>${law.unite}</em>` : ''}</b>
+          ${delBtn}
+        </div>
+      </div>`;
+  }
+
+  let lastD = -1, lastM = -1, lastMotId = '';
+  function refreshUI() {
+    SYS = computeSystem();
+    const C = SYS.chosen.ctx;
+    const K = SYS.chosen.checks;
+    const M = SYS.chosen.motor;
+    const laws = SYS.chosen.laws;
+
+    // Mise à jour du tableau comparatif Catalogue Leroy-Somer
+    document.getElementById('catBody').innerHTML = SYS.allEvals.map(ev => {
+      const m = ev.motor, isSel = m.id === M.id;
+      const badge = ev.checks.ok_Global
+        ? '<span class="chk ok">✅ Valide</span>'
+        : (ev.checks.ok_Choix1 ? '<span class="chk no">⚠️ Dyn/Therm</span>' : '<span class="chk no">❌ Rejeté</span>');
+      return `
+        <tr class="${isSel ? 'sel-row' : ''}">
+          <td><b>${m.id}</b></td>
+          <td>${(m.Pn / 1000).toFixed(0)}</td>
+          <td>${m.Nn}</td>
+          <td>${m.Cn}</td>
+          <td>${m.IdIn}</td>
+          <td>${m.Kt}</td>
+          <td>${m.Jm}</td>
+          <td>${badge}</td>
+        </tr>`;
+    }).join('');
+
+    // Section 0 : Application 01 (Poulie — valeurs exactes du TP, page 1)
+    (function renderApp01() {
+      const v1 = 1.0, M1 = 40, Dp1 = 0.50, R1 = Dp1 / 2, etap1 = 0.88, etar1 = 0.80, k1 = 30, g1 = 9.81;
+      const Wp1 = v1 / R1;
+      const F1 = M1 * g1;
+      const Pp1 = (F1 * v1) / etap1;
+      const Pm1 = Pp1 / etar1;
+      const Cp1 = (F1 * R1) / etap1;
+      const Cr1_a1 = Cp1 / (etar1 * k1);
+      const rowsA1 = [
+        ['Ωp',  'Vitesse de rotation de la poulie',         'Ωp = v / R',                  Wp1.toFixed(2),    'rad/s'],
+        ['Pp',  'Puissance exercée sur la poulie',          'Pp = (M·g·v) / ηp',           Pp1.toFixed(2),    'W'],
+        ['Pm',  'Puissance sur l’arbre moteur',             'Pm = Pp / ηR',                Pm1.toFixed(2),    'W'],
+        ['Cp',  'Couple exercé par la masse sur la poulie', 'Cp = (M·g·R) / ηp',           Cp1.toFixed(2),    'N·m'],
+        ['Cr1', 'Couple ramené sur l’arbre moteur',         'Cr1 = Cp / (ηR · k)',         Cr1_a1.toFixed(4), 'N·m']
+      ];
+      document.getElementById('sec0Out').innerHTML = rowsA1.map(([id, nom, expr, val, u]) => `
+        <div class="o">
+          <div class="l-info">
+            <span class="l-name"><b>${id}</b> — ${nom}</span>
+            <span class="l-expr">${expr}</span>
+          </div>
+          <b>${val} <em>${u}</em></b>
+        </div>`).join('');
+    })();
+
+    // Section 1 : Grandeurs ramenées sur l'arbre moteur
+    document.getElementById('sec1Out').innerHTML = laws.filter(l => l.sec === 1).map(renderLawRow).join('');
+
+    // Section 2 : Premier choix du moteur + Proximité de vitesse ≤ 10%
+    const s2Laws = laws.filter(l => l.sec === 2).map(renderLawRow).join('');
+    document.getElementById('sec2Out').innerHTML = `
+      <div class="o"><span class="l-name">Moteur évalué</span><b style="color:var(--cyan)">${M.nom}</b></div>
+      <div class="o">
+        <div class="l-info">
+          <span class="l-name">Condition 1 : Puissance (Pn ≥ Pu)</span>
+          <span class="l-expr">${M.Pn} W ≥ ${fmt(C.Pu)} W</span>
+        </div>
+        <span class="chk ${K.ok_Pn ? 'ok' : 'no'}">${K.ok_Pn ? '✅ Vérifié' : '❌ Insuffisant'}</span>
+      </div>
+      <div class="o">
+        <div class="l-info">
+          <span class="l-name">Condition 2 : Couple (Cn ≥ Cr1)</span>
+          <span class="l-expr">${M.Cn} N·m ≥ ${fmt(C.Cr1)} N·m</span>
+        </div>
+        <span class="chk ${K.ok_Cn ? 'ok' : 'no'}">${K.ok_Cn ? '✅ Vérifié' : '❌ Insuffisant'}</span>
+      </div>
+      <div class="o">
+        <div class="l-info">
+          <span class="l-name">Condition 3 : Proximité vitesse Nmot ≈ N1 (≤ 10% max)</span>
+          <span class="l-expr">Nn = ${M.Nn} tr/min vs N1 = ${fmt(C.N1)} tr/min (Écart = ${C.ecart_N_pct.toFixed(2)}%)</span>
+        </div>
+        <span class="chk ${K.ok_Speed ? 'ok' : 'no'}">${K.ok_Speed ? '✅ ' + C.ecart_N_pct.toFixed(2) + '% ≤ 10%' : '❌ ' + C.ecart_N_pct.toFixed(1) + '% > 10%'}</span>
+      </div>
+      ${s2Laws}
+      <div class="o" style="padding-top:6px">
+        <span class="l-name"><b>Résultat du Premier Choix</b></span>
+        <span class="chk ${K.ok_Choix1 ? 'ok' : 'no'}">${K.ok_Choix1 ? '✅ ' + M.id + ' Retenu' : '❌ ' + M.id + ' Rejeté'}</span>
+      </div>`;
+
+    // Section 3 : Vérification dynamique (3 phases)
+    const s3Laws = laws.filter(l => l.sec === 3).map(renderLawRow).join('');
+    document.getElementById('sec3Out').innerHTML = `
+      ${s3Laws}
+      <div class="o">
+        <div class="l-info">
+          <span class="l-name"><b>a) Phase Démarrage :</b> Ce_dem &gt; Cm1_dem et td_mot &lt; td</span>
+          <span class="l-expr">${fmt(C.Ce_dem)} &gt; ${fmt(C.Cm1_dem)} N·m · td_mot = ${fmt(C.td_reel)} s &lt; ${P.td} s</span>
+        </div>
+        <span class="chk ${K.ok_Dem ? 'ok' : 'no'}">${K.ok_Dem ? '✅ Démarrage OK' : '❌ Couple/td faible'}</span>
+      </div>
+      <div class="o">
+        <div class="l-info">
+          <span class="l-name"><b>b) Phase Vitesse Constante :</b> Cn &gt; Cr1</span>
+          <span class="l-expr">${M.Cn} N·m &gt; ${fmt(C.Cr1)} N·m</span>
+        </div>
+        <span class="chk ${K.ok_Const ? 'ok' : 'no'}">${K.ok_Const ? '✅ Constant OK' : '❌ Surcharge'}</span>
+      </div>
+      <div class="o">
+        <div class="l-info">
+          <span class="l-name"><b>c) Phase Freinage :</b> |Cm1| ≤ Ce_dem</span>
+          <span class="l-expr">Montée: ${fmt(C.Cm1_frein)} N·m · Contre-courant (desc.): ${fmt(C.Cm1_frein_cc)} N·m (Signe − : freinage)</span>
+        </div>
+        <span class="chk ${K.ok_Frein ? 'ok' : 'no'}">${K.ok_Frein ? '✅ Freinage OK' : '❌ Frein insuff.'}</span>
+      </div>`;
+
+    // Section 4 : Vérification thermique & Décision finale
+    const s4Laws = laws.filter(l => l.sec === 4).map(renderLawRow).join('');
+    document.getElementById('sec4Out').innerHTML = `
+      ${s4Laws}
+      <div class="o">
+        <div class="l-info">
+          <span class="l-name"><b>Condition Thermique :</b> Peq (Pa) &lt; Pn</span>
+          <span class="l-expr">Peq = ${fmt(C.Pa)} W &lt; Pn = ${M.Pn} W (n_eq = ${fmt(C.n_eq)} dém/h, td_mot = ${fmt(C.td_reel)} s)</span>
+        </div>
+        <span class="chk ${K.ok_Therm ? 'ok' : 'no'}">${K.ok_Therm ? '✅ Sans surchauffe' : '🔥 Échauffement !'}</span>
+      </div>
+      <div class="decision-card ${K.ok_Global ? 'valid' : 'invalid'}">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b style="font-size:13px;color:${K.ok_Global ? 'var(--ok)' : 'var(--err)'}">
+            ${K.ok_Global ? '🏆 DÉCISION FINALE : ' + M.nom + ' VALIDÉ' : '⚠️ DÉCISION FINALE : ' + M.nom + ' NON CONFORME'}
+          </b>
+          <span class="chk ${K.ok_Global ? 'ok' : 'no'}">${K.ok_Global ? '4/4 Tests OK' : 'Échec test'}</span>
+        </div>
+        <div style="font-size:11px;color:var(--mut);margin-top:4px">
+          ${K.ok_Global
+            ? `Le moteur ${M.id} (${M.Pn/1000} kW) respecte le 1er choix (écart vitesse ${C.ecart_N_pct.toFixed(2)}% ≤ 10%), le démarrage (td_réel=${fmt(C.td_reel)}s), le freinage à contre-courant et l'échauffement (Pa=${fmt(C.Pa)}W < ${M.Pn}W).`
+            : `Le moteur ${M.id} échoue à au moins un critère. Essayez le mode Automatique ou réduisez la charge/cadence.`}
+        </div>
+      </div>`;
+
+    // Section des lois personnalisées
+    document.getElementById('customLawsContainer').innerHTML = laws.filter(l => l.sec === 'custom').map(renderLawRow).join('');
+
+    // Boutons de suppression pour les lois ajoutées depuis l'interface
+    document.querySelectorAll('.del-law').forEach(btn => {
+      btn.onclick = () => {
+        const idx = +btn.getAttribute('data-idx');
+        if (idx >= 0 && idx < LOIS_DU_SYSTEME.length) {
+          LOIS_DU_SYSTEME.splice(idx, 1);
+          refreshUI();
+        }
+      };
+    });
+
+    // Mise à jour des éléments 3D liés aux paramètres
+    if (P.d !== lastD) { lastD = P.d; buildDrum(C.R); }
+    if (P.M !== lastM) { lastM = P.M; updateLoadLabel(P.M); }
+    if (M.id !== lastMotId) { lastMotId = M.id; updateMotorNameplate(M); }
+    updateGbLabel();
+    updateRulerTexture(C.H_tot, C.d_dem, P.D);
+  }
+
+  // Création des boutons rapides de variables pour l'éditeur de lois en direct
+  const AVAILABLE_VARS = [
+    'M','v','D','d','mt','et','K','er','td','tf','n','g','PI',
+    'R','Wt','Nt','W1','N1','F_poids','Cr1','J1','Jt','JT1','J1T','Pu',
+    'Pn','Nn','Cn','IdIn','Kt','Jm','Cm1_dem','Ce_dem','Ca','td_reel','Cm1_frein','Cm1_frein_cc','T_cycle','tu','t_marche','T_A','F_dm','n_eq','Pa'
+  ];
+  const varChipsEl = document.getElementById('varChips');
+  AVAILABLE_VARS.forEach(vName => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = vName;
+    b.style.cssText = 'flex:none;padding:2px 6px;font:10.5px ui-monospace,monospace;background:#131b28;border:1px solid #263449;color:#38bdf8;border-radius:3px';
+    b.onclick = () => {
+      const inp = document.getElementById('lawExpr');
+      inp.value = (inp.value ? inp.value + ' ' : '') + vName;
+      inp.focus();
+      updateCodePreviewLine();
+    };
+    varChipsEl.appendChild(b);
+  });
+
+  function updateCodePreviewLine() {
+    const sym = document.getElementById('lawSym').value.trim().replace(/\s+/g, '_') || 'Nouvelle_Loi';
+    const nom = document.getElementById('lawName').value.trim() || 'Description de la loi';
+    const unit = document.getElementById('lawUnit').value.trim();
+    const expr = document.getElementById('lawExpr').value.trim() || 'M * g * v';
+    const secVal = document.getElementById('lawSec').value;
+    const secStr = secVal === 'custom' ? `'custom'` : secVal;
+    document.getElementById('codePreviewBox').textContent =
+      `AJOUTER_LOI('${sym}', '${nom}', '${unit}', '${expr}', ${secStr});`;
+  }
+  ['lawSym', 'lawName', 'lawUnit', 'lawExpr', 'lawSec'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateCodePreviewLine);
+  });
+
+  // Ajout d'une nouvelle loi depuis l'interface
+  document.getElementById('btnAddLaw').onclick = () => {
+    const sym = document.getElementById('lawSym').value.trim().replace(/\s+/g, '_');
+    const nom = document.getElementById('lawName').value.trim() || sym;
+    const unit = document.getElementById('lawUnit').value.trim();
+    const expr = document.getElementById('lawExpr').value.trim();
+    const secVal = document.getElementById('lawSec').value;
+    const sec = secVal === 'custom' ? 'custom' : +secVal;
+
+    if (!sym || !expr) {
+      notify('⚠️ Veuillez saisir le symbole (ex: Ec) et la formule (ex: 0.5 * M * v * v).');
+      return;
+    }
+    AJOUTER_LOI(sym, nom, unit, expr, sec);
+    refreshUI();
+    const checkVal = SYS.chosen.ctx[sym];
+    if (typeof checkVal !== 'number' || isNaN(checkVal)) {
+      LOIS_DU_SYSTEME.pop();
+      refreshUI();
+      notify('❌ Erreur de syntaxe dans la formule "' + expr + '". Vérifiez les noms des variables.');
+      return;
+    }
+    document.getElementById('lawSym').value = '';
+    document.getElementById('lawName').value = '';
+    document.getElementById('lawExpr').value = '';
+    updateCodePreviewLine();
+    notify('✅ Loi "' + sym + ' = ' + fmt(checkVal) + ' ' + unit + '" ajoutée et calculée en temps réel !');
+  };
+
+  // Copier la ligne de code prête à coller dans le fichier
+  document.getElementById('btnCopyCode').onclick = () => {
+    updateCodePreviewLine();
+    const line = document.getElementById('codePreviewBox').textContent;
+    const ta = document.createElement('textarea');
+    ta.value = line; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); notify('📋 Ligne copiée : ' + line); } catch (e) {}
+    ta.remove();
+  };
+
+  /* ============================================================================
+     5. SIMULATION DU CYCLE DYNAMIQUE EN 3 PHASES & VERROUILLAGE HOLONOMIQUE
+     ============================================================================ */
+  const st = { t: 0, run: true, pauseEndTimer: 0 };
+  document.getElementById('btnPause').onclick = e => {
+    st.run = !st.run;
+    e.target.textContent = st.run ? '⏸ Pause' : '▶ Reprendre';
+  };
+  document.getElementById('btnReset').onclick = () => { st.t = 0; st.pauseEndTimer = 0; };
+  document.getElementById('btnBrake').onclick = () => {
+    st.t = P.td + SYS.chosen.ctx.tu;
+    st.pauseEndTimer = 0;
+    st.run = true;
+    document.getElementById('btnPause').textContent = '⏸ Pause';
+  };
+
+  function applyScenario(vals) {
+    Object.assign(P, vals);
+    buildInputsUI();
+    refreshUI();
+    st.t = 0; st.pauseEndTimer = 0;
+  }
+  document.getElementById('scApp1').onclick = () => applyScenario({ M: 40, v: 1.0, D: 10, d: 50, mt: 0.5, et: 0.88, K: 30, er: 0.80, td: 0.2, tf: 0.2, n: 30, choixMode: 'auto' });
+  document.getElementById('scNominal').onclick = () => applyScenario({ M: 100, v: 1.7, D: 10, d: 25, mt: 1.5, et: 0.85, K: 11, er: 0.80, td: 1.0, tf: 1.0, n: 30, choixMode: 'auto' });
+  document.getElementById('scHeavy').onclick = () => applyScenario({ M: 130, v: 1.7, D: 10, d: 25, mt: 1.5, et: 0.85, K: 11, er: 0.80, td: 1.0, tf: 1.0, n: 50, choixMode: 'auto' });
+
+  // Mini-graphe temps réel v(t) et Cm1(t)
+  const cycCan = document.getElementById('cycleCanvas');
+  function drawCycleChart(tCur, td, tu, tf, vMax, Cm_dem, Cr1, Cm_frein) {
+    const c = cycCan.getContext('2d'), w = cycCan.width, h = cycCan.height;
+    c.clearRect(0, 0, w, h);
+    const Ttot = td + tu + tf;
+    const x1 = (td / Ttot) * w, x2 = ((td + tu) / Ttot) * w, xc = Math.min(w, (tCur / Ttot) * w);
+
+    // Zones de phases
+    c.fillStyle = 'rgba(245,166,35,0.10)'; c.fillRect(0, 0, x1, h);
+    c.fillStyle = 'rgba(59,224,138,0.08)'; c.fillRect(x1, 0, x2 - x1, h);
+    c.fillStyle = 'rgba(255,82,82,0.12)';  c.fillRect(x2, 0, w - x2, h);
+
+    // Courbe trapézoïdale de vitesse v(t)
+    c.strokeStyle = '#3be08a'; c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(0, h - 6);
+    c.lineTo(x1, 10);
+    c.lineTo(x2, 10);
+    c.lineTo(w, h - 6);
+    c.stroke();
+
+    // Curseur temporel t
+    c.strokeStyle = '#ffffff'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(xc, 0); c.lineTo(xc, h); c.stroke();
+  }
+
+  buildInputsUI();
+  refreshUI();
+
+  function resize() {
+    const w = view.clientWidth, h = view.clientHeight;
+    renderer.setSize(w, h);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(view);
+  resize();
+
+  const clock = new T.Clock();
+  let hudTimer = 0;
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const rawDt = Math.min(clock.getDelta(), 0.05);
+    const dt = rawDt * P.ts;
+
+    const C = SYS.chosen.ctx;
+    const K = SYS.chosen.checks;
+    const td = P.td, tu = C.tu, tf = P.tf;
+    const T_active = td + tu + tf;
+
+    if (st.run) {
+      if (st.t < T_active) {
+        st.t += dt;
+        if (st.t >= T_active) {
+          st.t = T_active; // Arrêt exact en fin de freinage
+          st.pauseEndTimer = 0;
+        }
+      } else {
+        // Courte pause de 1.4 s à l'arrêt complet (v=0) pour bien observer l'arrêt simultané charge + tambour
+        st.pauseEndTimer += rawDt;
+        if (st.pauseEndTimer >= 1.4) {
+          st.t = 0;
+          st.pauseEndTimer = 0;
+        }
+      }
+    }
+
+    // Cinématique exacte des 3 phases
+    let phaseLabel = '', phaseCol = '#3be08a', v_inst = 0, Y_inst = 0, Cm_inst = 0, thermalState = 'Normal';
+
+    if (st.t <= td) {
+      // Phase 1 : Démarrage (accélération linéaire)
+      const tau = st.t;
+      const a = P.v / td;
+      v_inst = a * tau;
+      Y_inst = 0.5 * a * tau * tau;
+      Cm_inst = C.Cm1_dem;
+      phaseLabel = '1. Démarrage (Accél.)';
+      phaseCol = '#f5a623';
+      thermalState = 'Courant Id (' + SYS.chosen.motor.IdIn + '×In)';
+    } else if (st.t <= td + tu) {
+      // Phase 2 : Vitesse constante (parcourt D = 10 m)
+      const tau = st.t - td;
+      v_inst = P.v;
+      Y_inst = C.d_dem + P.v * tau;
+      Cm_inst = C.Cr1;
+      phaseLabel = '2. Vitesse Constante';
+      phaseCol = '#3be08a';
+      thermalState = K.ok_Therm ? 'Nominal (In)' : 'Surchauffe Pa≥Pn';
+    } else if (st.t < T_active) {
+      // Phase 3 : Freinage à contre-courant (décélération linéaire jusqu'à 0 m/s)
+      const tau = st.t - td - tu;
+      const dec = P.v / tf;
+      v_inst = Math.max(0, P.v - dec * tau);
+      Y_inst = C.d_dem + P.D + P.v * tau - 0.5 * dec * tau * tau;
+      Cm_inst = C.Cm1_frein;
+      phaseLabel = '3. Freinage Contre-Courant';
+      phaseCol = '#ff5252';
+      thermalState = 'Freinage (CC: ' + C.Cm1_frein_cc.toFixed(1) + ' N·m)';
+    } else {
+      // Arrêt complet après freinage
+      v_inst = 0;
+      Y_inst = C.H_tot;
+      Cm_inst = 0;
+      phaseLabel = '⏹ Arrêt Complet (v = 0)';
+      phaseCol = '#38bdf8';
+      thermalState = 'Repos (v = 0)';
+    }
+
+    const Wt_inst = v_inst / C.R;
+    const W1_inst = P.K * Wt_inst;
+
+    // ★ VERROUILLAGE HOLONOMIQUE STRICT ★
+    // L'angle du tambour, l'angle du rotor moteur, l'hélice du câble et la hauteur 3D
+    // sont tous dérivés directement de Y_inst : quand la charge ralentit et s'arrête, le tambour s'arrête exactement au même instant !
+    const theta_drum = -Y_inst / C.R;
+    const theta_motor = P.K * theta_drum;
+
+    drum.rotation.x = theta_drum;
+    mrot.rotation.x = fan.rotation.x = theta_motor;
+
+    // Mise à l'échelle continue de Y_inst (0 -> H_tot) sur la course visuelle 3D (0 -> S_3D)
+    const y3D = (Y_inst / Math.max(C.H_tot, 0.1)) * S_3D;
+    const Wmin = Math.max(0.8, 2 * 6.2832 * D_geom.r);
+    const turns = (Wmin + y3D) / (6.2832 * D_geom.r);
+    if (Math.abs(turns - lastTurns) > 0.008) rebuildHelix(turns);
+
+    const cableX = X0 + PITCH * turns;
+    loadG.position.set(cableX, y3D, D_geom.r);
+    rulerG.position.z = D_geom.r;
+    ptrG.position.y = y3D;
+    ptrBarMat.color.setStyle(phaseCol);
+    // Ajuste dynamiquement la longueur du bras d'alignement entre la règle et la charge
+    const distToLoad = Math.max(0.2, (cableX - 0.52) - (rulerG.position.x + 0.48));
+    alignArm.scale.x = distToLoad / 0.55;
+    alignArm.position.x = 0.48 + distToLoad / 2;
+    updateRulerPointerHUD(Y_inst, phaseCol);
+
+    const A = new T.Vector3(cableX, YA, D_geom.r);
+    const B = new T.Vector3(cableX, y3D + TOPB, D_geom.r);
+    const dVec = B.clone().sub(A), spanL = dVec.length();
+    hang.position.copy(A).addScaledVector(dVec, 0.5);
+    hang.scale.set(1, spanL, 1);
+    hang.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dVec.normalize());
+
+    // Effet thermique visuel sur les ailettes du moteur Leroy-Somer et le voyant
+    if (!K.ok_Therm || !K.ok_Global) {
+      finMat.color.setHex(0xd93829);
+      finMat.emissive.setHex(0x550800);
+      beaconMat.color.setHex(0xff3b30);
+      beaconMat.emissive.setHex(0xaa1100);
+    } else if (st.t <= td || (st.t > td + tu && st.t < T_active)) {
+      finMat.color.setHex(0xd97724);
+      finMat.emissive.setHex(0x3a1800);
+      beaconMat.color.setHex(0xf5a623);
+      beaconMat.emissive.setHex(0x884400);
+    } else {
+      finMat.color.setHex(0x1b5aa6);
+      finMat.emissive.setHex(0x000000);
+      beaconMat.color.setHex(0x3be08a);
+      beaconMat.emissive.setHex(0x146636);
+    }
+
+    // Vecteurs 3D
+    const lv = Math.min(2.4, 0.95 * v_inst);
+    const lw = 0.4 + 0.45 * Math.log10(1 + C.F_poids / 100);
+    aV.put(cableX - 0.72, y3D + 0.4, D_geom.r, 1, lv);
+    aW.put(cableX + 0.72, y3D + 0.4, D_geom.r, -1, lw);
+    setArc(arcD, XD, D_geom.visR + 0.24, -Wt_inst);
+    setArc(arcM, 2.82, 0.44, -W1_inst);
+
+    sV.position.set(cableX - 0.72, y3D + 0.4 + lv + 0.24, D_geom.r);
+    sW.position.set(cableX + 0.72, y3D + 0.4 - lw - 0.24, D_geom.r);
+    sD.position.set(XD, YA + D_geom.visR + 0.54, 0);
+    sM.position.set(2.82, YA + 0.74, 0);
+    [sV, sW, sD, sM].forEach(s => { s.visible = showVec; });
+
+    if (follow) {
+      const delta = new T.Vector3(loadG.position.x, loadG.position.y + 0.5, loadG.position.z).sub(ctl.target);
+      ctl.target.add(delta); cam.position.add(delta);
+    } else if (fly) {
+      ctl.target.lerp(fly.t, 0.12);
+      cam.position.lerp(fly.c, 0.12);
+      if (ctl.target.distanceTo(fly.t) < 0.01 && cam.position.distanceTo(fly.c) < 0.02) fly = null;
+    }
+
+    hudTimer += rawDt;
+    if (hudTimer > 0.06) {
+      hudTimer = 0;
+      const phEl = document.getElementById('ui_phase');
+      phEl.textContent = phaseLabel;
+      phEl.style.color = phaseCol;
+      phEl.style.background = phaseCol + '22';
+
+      document.getElementById('ui_t').textContent = st.t.toFixed(2) + ' / ' + T_active.toFixed(2) + ' s';
+      document.getElementById('ui_v').textContent = v_inst.toFixed(2) + ' m/s';
+      document.getElementById('ui_y').textContent = Y_inst.toFixed(2) + ' / ' + C.H_tot.toFixed(2) + ' m';
+      document.getElementById('ui_w1').textContent = W1_inst.toFixed(1) + ' rad/s';
+      document.getElementById('ui_cm').textContent = Cm_inst.toFixed(1) + ' N·m';
+      const thEl = document.getElementById('ui_th');
+      thEl.textContent = thermalState;
+      thEl.style.color = (!K.ok_Therm || !K.ok_Global) ? 'var(--err)' : phaseCol;
+
+      setTxt(sV, 'v(t) = ' + v_inst.toFixed(2) + ' m/s', '#3be08a');
+      setTxt(sW, 'F = ' + fmt(C.F_poids) + ' N', '#ff6b6b');
+      setTxt(sD, 'Ωt = ' + Wt_inst.toFixed(1) + ' rad/s', '#38bdf8');
+      setTxt(sM, 'Ω1 = ' + W1_inst.toFixed(1) + ' rad/s', '#f5a623');
+
+      drawCycleChart(st.t, td, tu, tf, P.v, C.Cm1_dem, C.Cr1, C.Cm1_frein);
+    }
+
+    ctl.update();
+    renderer.render(scene, cam);
+  }
+
+  animate();
+}
+
+window.onload = function() {
+  try { main(); } catch (e) { console.error(e); }
+};
+</script>
+</body>
+</html>
